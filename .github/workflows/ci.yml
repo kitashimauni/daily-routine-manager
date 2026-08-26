@@ -72,6 +72,9 @@ jobs:
       - name: Test deployment environment validation
         run: mise exec -- pnpm test:deploy-env
 
+      - name: Test production deploy wrapper
+        run: mise exec -- pnpm test:deploy-production
+
       - name: Build production app image
         run: >-
           docker build --target runner --tag daily-routine-manager:ci
