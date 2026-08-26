@@ -90,6 +90,44 @@ test("serves installable PWA metadata and icons", async ({ page }) => {
   }
 });
 
+test("keeps routine date fields inside a narrow desktop viewport", async ({ page }) => {
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const email = `e2e-narrow-date-fields-${unique}@example.com`;
+  const password = "correct-horse-battery-staple";
+
+  await register(page, email, password);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.getByRole("link", { name: "Routines" }).click();
+
+  const assertDateFieldsFit = async (scope: string) => {
+    const dateFields = page.locator(`${scope} .date-fields`);
+    await expect(dateFields).toBeVisible();
+    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    const fieldsBox = await dateFields.boundingBox();
+    expect(fieldsBox).not.toBeNull();
+    expect(fieldsBox!.x).toBeGreaterThanOrEqual(0);
+    expect(fieldsBox!.x + fieldsBox!.width).toBeLessThanOrEqual(viewportWidth);
+
+    for (const input of await dateFields.locator("input").all()) {
+      const inputBox = await input.boundingBox();
+      expect(inputBox).not.toBeNull();
+      expect(inputBox!.x).toBeGreaterThanOrEqual(fieldsBox!.x);
+      expect(inputBox!.x + inputBox!.width).toBeLessThanOrEqual(fieldsBox!.x + fieldsBox!.width);
+    }
+
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(documentWidth).toBeLessThanOrEqual(viewportWidth);
+  };
+
+  await assertDateFieldsFit(".form-card");
+  await page.getByLabel("内容").fill("狭い幅でも収まる日付欄");
+  await page.getByRole("button", { name: "追加する" }).click();
+  await expect(page.getByText("狭い幅でも収まる日付欄")).toBeVisible();
+
+  await page.locator(".managed-row").filter({ hasText: "狭い幅でも収まる日付欄" }).getByRole("button", { name: /編集/ }).click();
+  await assertDateFieldsFit('[role="dialog"]');
+});
+
 test("registers, records, edits, disables, and restores an isolated routine flow", async ({ page }) => {
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const firstEmail = `e2e-${unique}@example.com`;
