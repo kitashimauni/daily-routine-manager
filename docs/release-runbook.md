@@ -75,17 +75,24 @@ Previewを作る場合は、別hostまたは別Compose project、別`routine-pre
 
 ## Deploy手順
 
-Docker image buildはDBへ接続せず、migrationは別のone-shot serviceで実行する。
+通常のProduction deployは、リポジトリrootから次の1コマンドで開始する。スクリプトが`main`の更新、clean確認、backup、既存release処理、Compose状態確認までを順に実行する。
 
 ```bash
-git fetch origin main
-git checkout main
-git pull --ff-only origin main
-test -z "$(git status --porcelain)"
-mise exec -- pnpm release:production --compose-env-file .env.production
+cd /srv/daily-routine-manager
+./scripts/deploy-production.sh
 ```
 
+別のenv fileを明示する場合だけ`ENV_FILE`を指定する。既定値は`.env.production`である。
+
+```bash
+ENV_FILE=.env.production ./scripts/deploy-production.sh
+```
+
+`deploy-production.sh`は`flock`で排他し、`git pull --ff-only origin main`前後のclean worktreeを確認する。更新後のcommit SHAをdeploy対象として表示し、Production DB backupが成功した場合だけ`mise exec -- pnpm release:production --compose-env-file ...`へ委譲する。backupが失敗した場合はreleaseへ進まず、自動rollbackも行わない。release開始後に失敗した場合は元のexit codeを保持したまま、secretを展開しないCompose `ps`と`logs --tail=100 migrate app`を診断情報として表示する。成功時はCompose状態とdeploy対象SHAを表示する。
+
 `release:production`がcleanな`main` worktreeを検証し、`git rev-parse HEAD`でrelease SHAを導出してから、同じworktreeをComposeのbuild contextに指定する。Composeのapp imageは`daily-routine-manager:<commit-sha>`、migrate imageは`daily-routine-manager-migrate:<commit-sha>`として作成される。Compose validationは`config --quiet`で構文と必須変数だけを検証し、展開済みの`DATABASE_URL`や`POSTGRES_PASSWORD`を標準出力へ表示しない。ネットワークや`ports`の設定は、レビュー済みの`compose.prod.yaml`とCIの検証で確認する。app起動後はDocker healthcheckがhealthyになるまで待機し、`/api/health`のrelease SHAが対象commitと一致した場合だけ成功扱いにする。既定のhealth待機timeoutは120秒で、`RELEASE_HEALTH_TIMEOUT_SECONDS`と`RELEASE_HEALTH_POLL_INTERVAL_SECONDS`で調整できる。
+
+Docker image buildはDBへ接続せず、migrationは別のone-shot serviceで実行する。wrapperを使わない個別コマンドは、障害対応や内部処理の確認が必要な場合だけ実行する。
 
 `release:production`のvalidationが失敗した場合も、Composeの標準エラーをそのまま再出力せず、secretがログへ混入しないようにする。sentinel secretを使った回帰検証は次で実行する。
 
