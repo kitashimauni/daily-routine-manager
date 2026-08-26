@@ -66,6 +66,30 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": testClientIp(testInfo.testId, testInfo.retry) });
 });
 
+test("serves installable PWA metadata and icons", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", /^\/apple-icon/);
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
+
+  const manifestResponse = await page.request.get("/manifest.webmanifest");
+  expect(manifestResponse.ok()).toBeTruthy();
+  expect(manifestResponse.headers()["content-type"]).toContain("application/manifest+json");
+  const manifest = await manifestResponse.json() as { display: string; icons: Array<{ src: string; sizes: string; type: string }> };
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.icons).toEqual(expect.arrayContaining([
+    expect.objectContaining({ src: "/icon/192", sizes: "192x192", type: "image/png" }),
+    expect.objectContaining({ src: "/icon/512", sizes: "512x512", type: "image/png" }),
+    expect.objectContaining({ src: "/icon/512-maskable", sizes: "512x512", type: "image/png" }),
+  ]));
+
+  for (const iconPath of ["/icon/192", "/icon/512", "/icon/512-maskable", "/apple-icon"]) {
+    const iconResponse = await page.request.get(iconPath);
+    expect(iconResponse.ok()).toBeTruthy();
+    expect(iconResponse.headers()["content-type"]).toContain("image/png");
+  }
+});
+
 test("registers, records, edits, disables, and restores an isolated routine flow", async ({ page }) => {
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const firstEmail = `e2e-${unique}@example.com`;
