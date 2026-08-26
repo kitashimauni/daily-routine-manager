@@ -164,7 +164,7 @@ a { color: inherit; text-decoration: none; }
 .form-intro { color: var(--muted); font-size: 12px; line-height: 1.7; margin: -10px 0 22px; }
 .field { margin-bottom: 18px; }
 .field label { color: var(--navy); display: block; font-size: 11px; font-weight: 700; margin-bottom: 8px; }
-.text-input, .date-input { background: #fbfcfc; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); min-height: 42px; outline: 0; padding: 0 12px; width: 100%; }
+.text-input, .date-input { background: #fbfcfc; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); min-height: 42px; min-width: 0; outline: 0; padding: 0 12px; width: 100%; }
 .text-input:focus, .date-input:focus { border-color: #8bb9c7; box-shadow: 0 0 0 3px rgba(83,165,176,.12); }
 .priority-switch { background: var(--blue-pale); border-radius: 9px; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; }
 .priority-option { background: transparent; border: 0; border-radius: 7px; color: var(--muted); font-size: 11px; font-weight: 700; min-height: 34px; }
@@ -172,7 +172,7 @@ a { color: inherit; text-decoration: none; }
 .days-picker { display: flex; gap: 5px; justify-content: space-between; }
 .day-option { align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 50%; color: var(--muted); display: inline-flex; font-family: 'DM Sans', sans-serif; font-size: 11px; height: 29px; justify-content: center; width: 29px; }
 .day-option.selected { background: var(--blue); border-color: var(--blue); color: #fff; }
-.date-fields { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.date-fields { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
 .field-hint { color: var(--muted); font-size: 10px; margin: 7px 0 0; }
 .form-actions { display: flex; gap: 8px; margin-top: 22px; }
 .form-actions .btn { flex: 1; }
@@ -292,6 +292,10 @@ a { color: inherit; text-decoration: none; }
   .form-card { position: static; }
 }
 
+@media (max-width: 1100px) {
+  .date-fields { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 620px) {
   .page-wrap { padding-left: 16px; padding-right: 16px; }
   .page-heading { display: block; margin-bottom: 25px; }
@@ -318,7 +322,6 @@ a { color: inherit; text-decoration: none; }
   .stats-list { padding-left: 16px; padding-right: 16px; }
   .stats-row { gap: 9px; grid-template-columns: minmax(120px, 1fr) .8fr 56px; }
   .stats-progress-track { min-width: 40px; }
-  .date-fields { grid-template-columns: 1fr; }
   .managed-row { align-items: flex-start; }
   .managed-actions { flex-direction: column; gap: 0; }
 }
