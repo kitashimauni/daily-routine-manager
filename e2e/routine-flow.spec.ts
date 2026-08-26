@@ -96,10 +96,14 @@ test("keeps routine date fields inside a narrow desktop viewport", async ({ page
   const password = "correct-horse-battery-staple";
 
   await register(page, email, password);
-  await page.setViewportSize({ width: 700, height: 900 });
+  await page.setViewportSize({ width: 900, height: 900 });
   await page.getByRole("link", { name: "Routines" }).click();
+  await expect(page.locator(".sidebar")).toBeVisible();
 
-  const assertDateFieldsFit = async (scope: string) => {
+  const managementColumns = await page.locator(".management-grid").evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
+  expect(managementColumns).toBe(2);
+
+  const assertDateFieldsFit = async (scope: string, expectedStacked: boolean) => {
     const dateFields = page.locator(`${scope} .date-fields`);
     await expect(dateFields).toBeVisible();
     const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
@@ -108,24 +112,33 @@ test("keeps routine date fields inside a narrow desktop viewport", async ({ page
     expect(fieldsBox!.x).toBeGreaterThanOrEqual(0);
     expect(fieldsBox!.x + fieldsBox!.width).toBeLessThanOrEqual(viewportWidth);
 
+    const inputBoxes: Array<{ x: number; y: number; width: number; height: number }> = [];
     for (const input of await dateFields.locator("input").all()) {
       const inputBox = await input.boundingBox();
       expect(inputBox).not.toBeNull();
       expect(inputBox!.x).toBeGreaterThanOrEqual(fieldsBox!.x);
       expect(inputBox!.x + inputBox!.width).toBeLessThanOrEqual(fieldsBox!.x + fieldsBox!.width);
+      inputBoxes.push(inputBox!);
     }
+    expect(inputBoxes).toHaveLength(2);
+    if (expectedStacked) expect(inputBoxes[1].y).toBeGreaterThan(inputBoxes[0].y);
+    else expect(Math.abs(inputBoxes[1].y - inputBoxes[0].y)).toBeLessThan(1);
 
     const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(documentWidth).toBeLessThanOrEqual(viewportWidth);
   };
 
-  await assertDateFieldsFit(".form-card");
+  await assertDateFieldsFit(".form-card", true);
   await page.getByLabel("内容").fill("狭い幅でも収まる日付欄");
   await page.getByRole("button", { name: "追加する" }).click();
   await expect(page.getByText("狭い幅でも収まる日付欄")).toBeVisible();
 
   await page.locator(".managed-row").filter({ hasText: "狭い幅でも収まる日付欄" }).getByRole("button", { name: /編集/ }).click();
-  await assertDateFieldsFit('[role="dialog"]');
+  await assertDateFieldsFit('[role="dialog"]', true);
+  await page.getByRole("button", { name: "閉じる" }).click();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await assertDateFieldsFit(".form-card", false);
 });
 
 test("registers, records, edits, disables, and restores an isolated routine flow", async ({ page }) => {
